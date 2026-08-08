@@ -19,3 +19,7 @@ if(TOOLS)
   add_subdirectory(tools)
 endif(TOOLS)
 
+if(BUILD_TESTING)
+  add_subdirectory(test)
+endif(BUILD_TESTING)
+

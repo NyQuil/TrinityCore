@@ -12,6 +12,10 @@ bzip2 (a freely available, patent free, high-quality data compressor)
   http://www.bzip.org/
   Version: 1.0.6
 
+Catch2 (a modern, C++-native, header-only, test framework for unit-tests)
+  https://github.com/catchorg/Catch2
+  Version: v2.13.10
+
 cppformat (type safe format library)
   https://github.com/cppformat/cppformat
   Version: 5174b8ca281426af604b85fdf53be8a748b33f56

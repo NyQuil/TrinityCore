@@ -18,15 +18,24 @@ endif()
 
 add_subdirectory(threads)
 
-if(SERVERS OR TOOLS)
+if(BUILD_TESTING)
+  add_subdirectory(catch2)
+endif()
+
+# Dependencies of the units covered by the unit tests, they are also
+# needed when building the servers or the tools
+if(SERVERS OR TOOLS OR BUILD_TESTING)
   add_subdirectory(boost)
+  add_subdirectory(cppformat)
+  add_subdirectory(SFMT)
+  add_subdirectory(utf8cpp)
+endif()
+
+if(SERVERS OR TOOLS)
   add_subdirectory(process)
   add_subdirectory(zlib)
   add_subdirectory(g3dlite)
   add_subdirectory(recastnavigation)
-  add_subdirectory(cppformat)
-  add_subdirectory(SFMT)
-  add_subdirectory(utf8cpp)
   add_subdirectory(valgrind)
   add_subdirectory(openssl)
   add_subdirectory(jemalloc)

@@ -73,6 +73,10 @@ include(cmake/genrev.cmake)
 # print out the results before continuing
 include(cmake/showoptions.cmake)
 
+if(BUILD_TESTING)
+  enable_testing()
+endif()
+
 # add dependencies
 add_subdirectory(dep)
 
