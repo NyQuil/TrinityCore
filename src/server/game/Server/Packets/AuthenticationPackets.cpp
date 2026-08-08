@@ -17,6 +17,7 @@
 
 #include "AuthenticationPackets.h"
 #include "HmacHash.h"
+#include "Log.h"
 
 bool WorldPackets::Auth::EarlyProcessClientPacket::ReadNoThrow()
 {
@@ -25,8 +26,12 @@ bool WorldPackets::Auth::EarlyProcessClientPacket::ReadNoThrow()
         Read();
         return true;
     }
-    catch (ByteBufferPositionException const& /*ex*/)
+    // Catch every ByteBufferException here, this packet is read before a session exists
+    // so there is no other handler that could report it
+    catch (ByteBufferException const& ex)
     {
+        TC_LOG_ERROR("network", "WorldPackets::Auth::EarlyProcessClientPacket::ReadNoThrow: %s while parsing %s",
+            ex.what(), GetOpcodeNameForLogging(GetOpcode()).c_str());
     }
 
     return false;

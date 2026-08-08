@@ -94,7 +94,7 @@ void ClearOnlineAccounts();
 void ShutdownCLIThread(std::thread* cliThread);
 void ShutdownThreadPool(std::vector<std::thread>& threadPool);
 bool LoadRealmInfo();
-variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& cfg_service);
+bool GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& cfg_service, variables_map& vm);
 
 /// Launch the Trinity server
 extern int main(int argc, char** argv)
@@ -104,7 +104,10 @@ extern int main(int argc, char** argv)
     auto configFile = fs::absolute(_TRINITY_CORE_CONFIG);
     std::string configService;
 
-    auto vm = GetConsoleArguments(argc, argv, configFile, configService);
+    variables_map vm;
+    if (!GetConsoleArguments(argc, argv, configFile, configService, vm))
+        return 1;
+
     // exit if help or version is enabled
     if (vm.count("help") || vm.count("version"))
         return 0;
@@ -198,7 +201,15 @@ extern int main(int argc, char** argv)
 
     sRealmList->Initialize(_ioService, sConfigMgr->GetIntDefault("RealmsStateUpdateDelay", 10));
 
-    LoadRealmInfo();
+    if (!LoadRealmInfo())
+    {
+        TC_LOG_FATAL("server.worldserver", "Realm id %u not found in `realmlist` table or its addresses could not be resolved, "
+            "clients would not be able to connect to this realm.", realm.Id.Realm);
+        ShutdownThreadPool(threadPool);
+        sRealmList->Close();
+        StopDB();
+        return 1;
+    }
 
     sMetric->Initialize(realm.Name, _ioService, []()
     {
@@ -242,11 +253,17 @@ extern int main(int argc, char** argv)
 
     if (networkThreads <= 0)
     {
-        TC_LOG_ERROR("server.worldserver", "Network.Threads must be greater than 0");
-        return false;
+        TC_LOG_FATAL("server.worldserver", "Network.Threads must be greater than 0");
+        World::StopNow(ERROR_EXIT_CODE);
+        return 1;
     }
 
-    sWorldSocketMgr.StartNetwork(_ioService, worldListener, worldPort, networkThreads);
+    if (!sWorldSocketMgr.StartNetwork(_ioService, worldListener, worldPort, networkThreads))
+    {
+        TC_LOG_FATAL("server.worldserver", "Failed to start the world listener on %s:%u", worldListener.c_str(), worldPort);
+        World::StopNow(ERROR_EXIT_CODE);
+        return 1;
+    }
 
     // Set server online (allow connecting now)
     LoginDatabase.DirectPExecute("UPDATE realmlist SET flag = flag & ~%u, population = 0 WHERE id = '%u'", REALM_FLAG_OFFLINE, realm.Id.Realm);
@@ -595,7 +612,7 @@ void ClearOnlineAccounts()
 
 /// @}
 
-variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& configService)
+bool GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& configService, variables_map& vm)
 {
     // Silences warning about configService not be used if the OS is not Windows
     (void)configService;
@@ -615,15 +632,16 @@ variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, s
 
     all.add(win);
 #endif
-    variables_map vm;
     try
     {
         store(command_line_parser(argc, argv).options(all).allow_unregistered().run(), vm);
         notify(vm);
     }
-    catch (std::exception& e)
+    catch (std::exception const& e)
     {
+        // Starting up with a half parsed command line (and thus possibly the wrong config file) is never what the user wanted
         std::cerr << e.what() << "\n";
+        return false;
     }
 
     if (vm.count("help"))
@@ -635,5 +653,5 @@ variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, s
         std::cout << GitRevision::GetFullVersion() << "\n";
     }
 
-    return vm;
+    return true;
 }

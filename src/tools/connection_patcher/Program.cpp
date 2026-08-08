@@ -105,22 +105,19 @@ namespace Connection_Patcher
         po::positional_options_description pos;
         pos.add("path", 1);
 
+        // parsing errors are propagated to the caller, running with a half parsed
+        // command line only leads to confusing errors further down the line
         po::variables_map vm;
-        try
-        {
-            po::store(po::command_line_parser(argc, argv).options(all).positional(pos).run(), vm);
-            po::notify(vm);
-        }
-        catch (std::exception& e)
-        {
-            std::cerr << e.what() << "\n";
-        }
+        po::store(po::command_line_parser(argc, argv).options(all).positional(pos).run(), vm);
 
         if (vm.count("help"))
+        {
             std::cout << all << "\n";
+            return vm;
+        }
 
-        if (!vm.count("path"))
-            throw std::invalid_argument("Wrong number of arguments: Missing client file.");
+        // enforces the required options
+        po::notify(vm);
 
         return vm;
     }

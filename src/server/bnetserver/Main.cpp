@@ -67,7 +67,7 @@ void StopDB();
 void SignalHandler(boost::system::error_code const& error, int signalNumber);
 void KeepDatabaseAliveHandler(boost::system::error_code const& error);
 void BanExpiryHandler(boost::system::error_code const& error);
-variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& configService);
+bool GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& configService, variables_map& variablesMap);
 
 static boost::asio::io_service* _ioService;
 static boost::asio::deadline_timer* _dbPingTimer;
@@ -81,7 +81,10 @@ int main(int argc, char** argv)
 
     auto configFile = fs::absolute(_TRINITY_BNET_CONFIG);
     std::string configService;
-    auto vm = GetConsoleArguments(argc, argv, configFile, configService);
+    variables_map vm;
+    if (!GetConsoleArguments(argc, argv, configFile, configService, vm))
+        return 1;
+
     // exit if help or version is enabled
     if (vm.count("help") || vm.count("version"))
         return 0;
@@ -175,7 +178,15 @@ int main(int argc, char** argv)
 
     std::string bindIp = sConfigMgr->GetStringDefault("BindIP", "0.0.0.0");
 
-    sSessionMgr.StartNetwork(*_ioService, bindIp, bnport);
+    if (!sSessionMgr.StartNetwork(*_ioService, bindIp, bnport))
+    {
+        TC_LOG_ERROR("server.bnetserver", "Failed to start the battle.net listener on %s:%d", bindIp.c_str(), bnport);
+        sLoginService.Stop();
+        sRealmList->Close();
+        StopDB();
+        delete _ioService;
+        return 1;
+    }
 
     // Set signal handlers
     boost::asio::signal_set signals(*_ioService, SIGINT, SIGTERM);
@@ -307,7 +318,7 @@ void ServiceStatusWatcher(boost::system::error_code const& error)
 }
 #endif
 
-variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& configService)
+bool GetConsoleArguments(int argc, char** argv, fs::path& configFile, std::string& configService, variables_map& variablesMap)
 {
     (void)configService;
 
@@ -326,15 +337,16 @@ variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, s
 
     all.add(win);
 #endif
-    variables_map variablesMap;
     try
     {
         store(command_line_parser(argc, argv).options(all).allow_unregistered().run(), variablesMap);
         notify(variablesMap);
     }
-    catch (std::exception& e)
+    catch (std::exception const& e)
     {
+        // Starting up with a half parsed command line (and thus possibly the wrong config file) is never what the user wanted
         std::cerr << e.what() << "\n";
+        return false;
     }
 
     if (variablesMap.count("help"))
@@ -346,5 +358,5 @@ variables_map GetConsoleArguments(int argc, char** argv, fs::path& configFile, s
         std::cout << GitRevision::GetFullVersion() << "\n";
     }
 
-    return variablesMap;
+    return true;
 }

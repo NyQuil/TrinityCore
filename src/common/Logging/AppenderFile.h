@@ -41,6 +41,7 @@ class TC_COMMON_API AppenderFile : public Appender
         bool _backup;
         uint64 _maxFileSize;
         std::atomic<uint64> _fileSize;
+        std::atomic<bool> _openFailureReported;
 };
 
 #endif

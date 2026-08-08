@@ -22,7 +22,11 @@
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "AccountMgr.h"
+#include "Log.h"
 #include "World.h"
+
+#include <cerrno>
+#include <cstring>
 
 #define DUMP_TABLE_COUNT 30
 struct DumpTable
@@ -383,8 +387,20 @@ DumpReturn PlayerDumpWriter::WriteDump(const std::string& file, ObjectGuid::LowT
     if (!GetDump(guid, dump))
         ret = DUMP_CHARACTER_DELETED;
 
-    fprintf(fout, "%s\n", dump.c_str());
-    fclose(fout);
+    if (fprintf(fout, "%s\n", dump.c_str()) < 0)
+    {
+        TC_LOG_ERROR("misc", "Writing character dump to file '%s' failed: %s", file.c_str(), strerror(errno));
+        fclose(fout);
+        return DUMP_FILE_WRITE_ERROR;
+    }
+
+    // buffered data is only guaranteed to hit the file on a successful fclose
+    if (fclose(fout) != 0)
+    {
+        TC_LOG_ERROR("misc", "Closing character dump file '%s' failed: %s", file.c_str(), strerror(errno));
+        return DUMP_FILE_WRITE_ERROR;
+    }
+
     return ret;
 }
 

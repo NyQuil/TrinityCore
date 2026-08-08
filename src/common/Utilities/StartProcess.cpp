@@ -143,14 +143,15 @@ static int CreateChildProcess(T waiter, std::string const& executable,
 int StartProcess(std::string const& executable, std::vector<std::string> const& args,
                  std::string const& logger, std::string input_file, bool secure)
 {
-    return CreateChildProcess([](child& c) -> int
+    return CreateChildProcess([&logger, &executable](child& c) -> int
     {
         try
         {
             return wait_for_exit(c);
         }
-        catch (...)
+        catch (std::exception const& e)
         {
+            TC_LOG_ERROR(logger, "Waiting for process \"%s\" failed: %s", executable.c_str(), e.what());
             return EXIT_FAILURE;
         }
     }, executable, args, logger, input_file, secure);
@@ -197,8 +198,9 @@ public:
             {
                 result = wait_for_exit(c);
             }
-            catch (...)
+            catch (std::exception const& e)
             {
+                TC_LOG_ERROR(logger, "Waiting for process \"%s\" failed: %s", executable.c_str(), e.what());
                 result = EXIT_FAILURE;
             }
 
@@ -224,17 +226,17 @@ public:
     /// Tries to terminate the process
     void Terminate() override
     {
+        was_terminated = true;
         if (!my_child)
+            return;
+
+        try
         {
-            was_terminated = true;
-            try
-            {
-                terminate(my_child->get());
-            }
-            catch(...)
-            {
-                // Do nothing
-            }
+            terminate(my_child->get());
+        }
+        catch (std::exception const& e)
+        {
+            TC_LOG_ERROR(logger, "Failed to terminate process \"%s\": %s", executable.c_str(), e.what());
         }
     }
 };
@@ -260,8 +262,9 @@ Optional<std::string> SearchExecutableInPath(std::string const& filename)
         else
             return result;
     }
-    catch (...)
+    catch (std::exception const& e)
     {
+        TC_LOG_DEBUG("server.loading", "Searching for executable \"%s\" in path failed: %s", filename.c_str(), e.what());
         return boost::none;
     }
 }
