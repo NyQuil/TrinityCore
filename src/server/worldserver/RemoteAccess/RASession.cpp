@@ -103,7 +103,7 @@ std::string RASession::ReadString()
 {
     boost::system::error_code error;
     size_t read = boost::asio::read_until(_socket, _readBuffer, "\r\n", error);
-    if (!read)
+    if (error || !read)
     {
         _socket.close();
         return "";
@@ -113,7 +113,7 @@ std::string RASession::ReadString()
     std::istream is(&_readBuffer);
     std::getline(is, line);
 
-    if (*line.rbegin() == '\r')
+    if (!line.empty() && *line.rbegin() == '\r')
         line.erase(line.length() - 1);
 
     return line;

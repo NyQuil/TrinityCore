@@ -209,13 +209,13 @@ int32 LoginRESTService::HandlePost(soap* soapClient)
     if (strstr(soapClient->path, expectedPath.c_str()) != &soapClient->path[0])
         return 404;
 
-    char *buf;
-    size_t len;
-    soap_http_body(soapClient, &buf, &len);
+    char* buf = nullptr;
+    size_t len = 0;
+    bool bodyRead = soap_http_body(soapClient, &buf, &len) == SOAP_OK && buf;
 
     Battlenet::JSON::Login::LoginForm loginForm;
     Battlenet::JSON::Login::LoginResult loginResult;
-    if (!JSON::Deserialize(buf, &loginForm))
+    if (!bodyRead || !JSON::Deserialize(buf, &loginForm))
     {
         if (soap_register_plugin_arg(soapClient, &ResponseCodePlugin::Init, nullptr) != SOAP_OK)
             return 500;
@@ -286,11 +286,67 @@ int32 LoginRESTService::HandlePost(soap* soapClient)
 
         loginResult.set_login_ticket("TC-" + ByteArrayToHexStr(ticket.AsByteArray(20).get(), 20));
 
+        stmt = LoginDatabase.GetPreparedStatement(LOGIN_UPD_BNET_RESET_FAILED_LOGINS);
+        stmt->setUInt32(0, accountInfo->Id);
+        LoginDatabase.Execute(stmt);
+
         AddLoginTicket(loginResult.login_ticket(), std::move(accountInfo));
     }
+    else
+        HandleFailedLogin(login, ip_address);
 
     loginResult.set_authentication_state(Battlenet::JSON::Login::DONE);
     return SendResponse(soapClient, loginResult);
+}
+
+void LoginRESTService::HandleFailedLogin(std::string const& login, std::string const& ipAddress)
+{
+    if (sConfigMgr->GetBoolDefault("WrongPass.Logging", false))
+        TC_LOG_DEBUG("server.rest", "[%s] Failed login attempt for account %s", ipAddress.c_str(), login.c_str());
+
+    uint32 maxWrongPassword = sConfigMgr->GetIntDefault("WrongPass.MaxCount", 0);
+    if (!maxWrongPassword)
+        return;
+
+    PreparedStatement* stmt = LoginDatabase.GetPreparedStatement(LOGIN_SEL_BNET_FAILED_LOGINS);
+    stmt->setString(0, login);
+    PreparedQueryResult result = LoginDatabase.Query(stmt);
+    if (!result)
+        return;
+
+    uint32 accountId = (*result)[0].GetUInt32();
+    uint32 failedLogins = (*result)[1].GetUInt32() + 1;
+
+    stmt = LoginDatabase.GetPreparedStatement(LOGIN_UPD_BNET_FAILED_LOGINS);
+    stmt->setUInt32(0, accountId);
+    LoginDatabase.Execute(stmt);
+
+    if (failedLogins < maxWrongPassword)
+        return;
+
+    uint32 banTime = sConfigMgr->GetIntDefault("WrongPass.BanTime", 600);
+    if (sConfigMgr->GetBoolDefault("WrongPass.BanType", false))
+    {
+        stmt = LoginDatabase.GetPreparedStatement(LOGIN_INS_BNET_ACCOUNT_AUTO_BANNED);
+        stmt->setUInt32(0, accountId);
+        stmt->setUInt32(1, banTime);
+        LoginDatabase.Execute(stmt);
+
+        TC_LOG_INFO("server.rest", "Account %s banned for %u seconds after %u failed login attempts", login.c_str(), banTime, failedLogins);
+    }
+    else
+    {
+        stmt = LoginDatabase.GetPreparedStatement(LOGIN_INS_IP_AUTO_BANNED);
+        stmt->setString(0, ipAddress);
+        stmt->setUInt32(1, banTime);
+        LoginDatabase.Execute(stmt);
+
+        TC_LOG_INFO("server.rest", "IP %s banned for %u seconds after %u failed login attempts on account %s", ipAddress.c_str(), banTime, failedLogins, login.c_str());
+    }
+
+    stmt = LoginDatabase.GetPreparedStatement(LOGIN_UPD_BNET_RESET_FAILED_LOGINS);
+    stmt->setUInt32(0, accountId);
+    LoginDatabase.Execute(stmt);
 }
 
 int32 LoginRESTService::SendResponse(soap* soapClient, google::protobuf::Message const& response)

@@ -57,6 +57,8 @@ private:
 
     int32 SendResponse(soap* soapClient, google::protobuf::Message const& response);
 
+    void HandleFailedLogin(std::string const& login, std::string const& ipAddress);
+
     std::string CalculateShaPassHash(std::string const& name, std::string const& password);
 
     void AddLoginTicket(std::string const& id, std::unique_ptr<Battlenet::Session::AccountInfo> accountInfo);
