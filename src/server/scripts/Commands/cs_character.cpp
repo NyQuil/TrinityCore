@@ -989,6 +989,7 @@ public:
                 handler->PSendSysMessage(LANG_COMMAND_EXPORT_SUCCESS);
                 break;
             case DUMP_FILE_OPEN_ERROR:
+            case DUMP_FILE_WRITE_ERROR:
                 handler->PSendSysMessage(LANG_FILE_OPEN_FAIL, fileStr);
                 handler->SetSentErrorMessage(true);
                 return false;

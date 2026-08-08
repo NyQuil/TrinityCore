@@ -17,9 +17,13 @@
 
 #include "PacketLog.h"
 #include "Config.h"
+#include "Log.h"
 #include "WorldPacket.h"
 #include "Timer.h"
 #include "World.h"
+
+#include <cerrno>
+#include <cstring>
 
 #pragma pack(push, 1)
 
@@ -87,7 +91,13 @@ void PacketLog::Initialize()
     std::string logname = sConfigMgr->GetStringDefault("PacketLogFile", "");
     if (!logname.empty())
     {
-        _file = fopen((logsDir + logname).c_str(), "wb");
+        std::string fullPath = logsDir + logname;
+        _file = fopen(fullPath.c_str(), "wb");
+        if (!_file)
+        {
+            TC_LOG_ERROR("network", "Failed to open packet log file %s: %s. Packet logging is disabled.", fullPath.c_str(), strerror(errno));
+            return;
+        }
 
         LogHeader header;
         header.Signature[0] = 'P'; header.Signature[1] = 'K'; header.Signature[2] = 'T';
@@ -100,14 +110,21 @@ void PacketLog::Initialize()
         header.SniffStartTicks = getMSTime();
         header.OptionalDataSize = 0;
 
-        if (CanLogPacket())
-            fwrite(&header, sizeof(header), 1, _file);
+        if (fwrite(&header, sizeof(header), 1, _file) != 1)
+        {
+            TC_LOG_ERROR("network", "Failed to write header to packet log file %s: %s. Packet logging is disabled.", fullPath.c_str(), strerror(errno));
+            fclose(_file);
+            _file = NULL;
+        }
     }
 }
 
 void PacketLog::LogPacket(WorldPacket const& packet, Direction direction, boost::asio::ip::address const& addr, uint16 port, ConnectionType connectionType)
 {
     std::lock_guard<std::mutex> lock(_logPacketLock);
+
+    if (!_file)
+        return;
 
     PacketHeader header;
     header.Direction = direction == CLIENT_TO_SERVER ? 0x47534d43 : 0x47534d53;
@@ -131,9 +148,14 @@ void PacketLog::LogPacket(WorldPacket const& packet, Direction direction, boost:
     header.Length = packet.size() + sizeof(header.Opcode);
     header.Opcode = packet.GetOpcode();
 
-    fwrite(&header, sizeof(header), 1, _file);
-    if (!packet.empty())
-        fwrite(packet.contents(), 1, packet.size(), _file);
+    if (fwrite(&header, sizeof(header), 1, _file) != 1 ||
+        (!packet.empty() && fwrite(packet.contents(), 1, packet.size(), _file) != packet.size()))
+    {
+        TC_LOG_ERROR("network", "Failed to write packet (opcode: %u) to packet log file: %s. Packet logging is disabled.", packet.GetOpcode(), strerror(errno));
+        fclose(_file);
+        _file = NULL;
+        return;
+    }
 
     fflush(_file);
 }

@@ -201,6 +201,11 @@ private:
     {
         if (error)
         {
+            // eof and connection_reset are the regular ways of a client going away, everything else is worth knowing about
+            if (error != boost::asio::error::eof && error != boost::asio::error::connection_reset)
+                TC_LOG_DEBUG("network", "Socket::ReadHandlerInternal: %s errored when reading from socket: %i (%s)",
+                    GetRemoteIpAddress().to_string().c_str(), error.value(), error.message().c_str());
+
             CloseSocket();
             return;
         }
@@ -226,7 +231,12 @@ private:
                 CloseSocket();
         }
         else
+        {
+            TC_LOG_DEBUG("network", "Socket::WriteHandler: %s errored when writing to socket: %i (%s)",
+                GetRemoteIpAddress().to_string().c_str(), error.value(), error.message().c_str());
+
             CloseSocket();
+        }
     }
 
 #else
@@ -253,6 +263,9 @@ private:
         {
             if (error == boost::asio::error::would_block || error == boost::asio::error::try_again)
                 return AsyncProcessQueue();
+
+            TC_LOG_DEBUG("network", "Socket::HandleQueue: %s errored when writing to socket: %i (%s), discarding " SZFMTD " queued bytes",
+                GetRemoteIpAddress().to_string().c_str(), error.value(), error.message().c_str(), bytesToSend);
 
             _writeQueue.pop();
             if (_closing && _writeQueue.empty())

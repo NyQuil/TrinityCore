@@ -20,6 +20,9 @@
 #include "StringFormat.h"
 #include "Log.h"
 
+#include <cerrno>
+#include <cstring>
+
 #if PLATFORM == PLATFORM_WINDOWS
 # include <Windows.h>
 #endif
@@ -29,7 +32,8 @@ AppenderFile::AppenderFile(uint8 id, std::string const& name, LogLevel level, Ap
     logfile(NULL),
     _logDir(sLog->GetLogsDir()),
     _maxFileSize(0),
-    _fileSize(0)
+    _fileSize(0),
+    _openFailureReported(false)
 {
     if (extraArgs.empty())
         throw InvalidAppenderArgsException(Trinity::StringFormat("Log::CreateAppenderFromConfig: Missing file name for appender %s\n", name.c_str()));
@@ -103,14 +107,24 @@ FILE* AppenderFile::OpenFile(std::string const& filename, std::string const& mod
         newName.push_back('.');
         newName.append(LogMessage::getTimeStr(time(NULL)));
         std::replace(newName.begin(), newName.end(), ':', '-');
-        rename(fullName.c_str(), newName.c_str()); // no error handling... if we couldn't make a backup, just ignore
+        // ENOENT simply means there was no previous log file to back up
+        if (rename(fullName.c_str(), newName.c_str()) != 0 && errno != ENOENT)
+            fprintf(stderr, "Appender %s could not back up log file %s to %s: %s\n",
+                getName().c_str(), fullName.c_str(), newName.c_str(), strerror(errno));
     }
 
     if (FILE* ret = fopen(fullName.c_str(), mode.c_str()))
     {
         _fileSize = ftell(ret);
+        _openFailureReported = false;
         return ret;
     }
+
+    // Log messages would be silently dropped from here on, report that at least once
+    // (using stderr because logging it would recurse back into this appender)
+    if (!_openFailureReported.exchange(true))
+        fprintf(stderr, "Appender %s could not open log file %s: %s. Messages logged to it are being discarded.\n",
+            getName().c_str(), fullName.c_str(), strerror(errno));
 
     return NULL;
 }
