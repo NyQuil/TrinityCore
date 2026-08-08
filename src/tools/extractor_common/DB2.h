@@ -15,8 +15,8 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef MapExtractor_DB2_h__
-#define MapExtractor_DB2_h__
+#ifndef Extractor_DB2_h__
+#define Extractor_DB2_h__
 
 #include "DB2Meta.h"
 #ifdef PLATFORM_WINDOWS
@@ -175,4 +175,4 @@ private:
     FieldEntry* fields;
 };
 
-#endif // MapExtractor_DB2_h__
+#endif // Extractor_DB2_h__

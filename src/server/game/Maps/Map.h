@@ -589,6 +589,8 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
         bool DynamicObjectCellRelocation(DynamicObject* go, Cell new_cell);
 
         template<class T> void InitializeObject(T* obj);
+        // Moves obj between the world object and the grid object container of its cell
+        template<class T> void SwitchGridContainersInternal(T* obj, bool on);
         void AddCreatureToMoveList(Creature* c, float x, float y, float z, float ang);
         void RemoveCreatureFromMoveList(Creature* c);
         void AddGameObjectToMoveList(GameObject* go, float x, float y, float z, float ang);

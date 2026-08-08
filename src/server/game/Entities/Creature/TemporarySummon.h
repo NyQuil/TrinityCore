@@ -124,4 +124,8 @@ public:
 private:
     TempSummon& m_owner;
 };
+
+// Creates the TempSummon subtype described by properties, returns nullptr for unsupported summon categories
+TC_GAME_API TempSummon* CreateTempSummon(SummonPropertiesEntry const* properties, Unit* summoner);
+
 #endif

@@ -44,7 +44,9 @@
 //From Extractor
 #include "adtfile.h"
 #include "wdtfile.h"
+#include "CascHelpers.h"
 #include "DB2.h"
+#include "ExtractorDB2Metas.h"
 #include "wmo.h"
 #include "mpqfile.h"
 
@@ -75,89 +77,11 @@ char output_path[128] = ".";
 char input_path[1024] = ".";
 bool preciseVectorData = false;
 
-struct LiquidTypeMeta
-{
-    static DB2Meta const* Instance()
-    {
-        static char const* types = "sifffffSifihhbbbbbi";
-        static uint8 const arraySizes[19] = { 1, 1, 1, 1, 1, 1, 1, 6, 2, 18, 4, 1, 1, 1, 1, 1, 1, 6, 1 };
-        static DB2Meta instance(-1, 19, 0x28B44DCB, types, arraySizes);
-        return &instance;
-    }
-};
-
-struct MapMeta
-{
-    static DB2Meta const* Instance()
-    {
-        static char const* types = "siffssshhhhhhhbbbbb";
-        static uint8 const arraySizes[19] = { 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
-        static DB2Meta instance(-1, 19, 0xB32E648C, types, arraySizes);
-        return &instance;
-    }
-};
-
 // Constants
 
 //static const char * szWorkDirMaps = ".\\Maps";
 const char* szWorkDirWmo = "./Buildings";
 const char* szRawVMAPMagic = "VMAP043";
-
-#define CASC_LOCALES_COUNT 17
-char const* CascLocaleNames[CASC_LOCALES_COUNT] =
-{
-    "none", "enUS",
-    "koKR", "unknown",
-    "frFR", "deDE",
-    "zhCN", "esES",
-    "zhTW", "enGB",
-    "enCN", "enTW",
-    "esMX", "ruRU",
-    "ptBR", "itIT",
-    "ptPT"
-};
-
-uint32 WowLocaleToCascLocaleFlags[12] =
-{
-    CASC_LOCALE_ENUS | CASC_LOCALE_ENGB,
-    CASC_LOCALE_KOKR,
-    CASC_LOCALE_FRFR,
-    CASC_LOCALE_DEDE,
-    CASC_LOCALE_ZHCN,
-    CASC_LOCALE_ZHTW,
-    CASC_LOCALE_ESES,
-    CASC_LOCALE_ESMX,
-    CASC_LOCALE_RURU,
-    0,
-    CASC_LOCALE_PTBR | CASC_LOCALE_PTPT,
-    CASC_LOCALE_ITIT,
-};
-
-namespace
-{
-    const char* HumanReadableCASCError(int error)
-    {
-        switch (error)
-        {
-        case ERROR_SUCCESS: return "SUCCESS";
-        case ERROR_FILE_CORRUPT: return "FILE_CORRUPT";
-        case ERROR_CAN_NOT_COMPLETE: return "CAN_NOT_COMPLETE";
-        case ERROR_HANDLE_EOF: return "HANDLE_EOF";
-        case ERROR_NO_MORE_FILES: return "NO_MORE_FILES";
-        case ERROR_BAD_FORMAT: return "BAD_FORMAT";
-        case ERROR_INSUFFICIENT_BUFFER: return "INSUFFICIENT_BUFFER";
-        case ERROR_ALREADY_EXISTS: return "ALREADY_EXISTS";
-        case ERROR_DISK_FULL: return "DISK_FULL";
-        case ERROR_INVALID_PARAMETER: return "INVALID_PARAMETER";
-        case ERROR_NOT_SUPPORTED: return "NOT_SUPPORTED";
-        case ERROR_NOT_ENOUGH_MEMORY: return "NOT_ENOUGH_MEMORY";
-        case ERROR_INVALID_HANDLE: return "INVALID_HANDLE";
-        case ERROR_ACCESS_DENIED: return "ACCESS_DENIED";
-        case ERROR_FILE_NOT_FOUND: return "FILE_NOT_FOUND";
-        default: return "UNKNOWN";
-        }
-    }
-}
 
 uint32 ReadBuild(int locale)
 {
