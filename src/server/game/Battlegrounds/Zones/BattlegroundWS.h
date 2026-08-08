@@ -153,40 +153,12 @@ enum BG_WS_Objectives
 
 #define WS_EVENT_START_BATTLE   8563
 
-struct BattlegroundWGScore final : public BattlegroundScore
+struct BattlegroundWGScore final : public BattlegroundFlagScore
 {
     friend class BattlegroundWS;
 
     protected:
-        BattlegroundWGScore(ObjectGuid playerGuid, uint32 team) : BattlegroundScore(playerGuid, team), FlagCaptures(0), FlagReturns(0) { }
-
-        void UpdateScore(uint32 type, uint32 value) override
-        {
-            switch (type)
-            {
-                case SCORE_FLAG_CAPTURES:   // Flags captured
-                    FlagCaptures += value;
-                    break;
-                case SCORE_FLAG_RETURNS:    // Flags returned
-                    FlagReturns += value;
-                    break;
-                default:
-                    BattlegroundScore::UpdateScore(type, value);
-                    break;
-            }
-        }
-
-        void BuildObjectivesBlock(std::vector<int32>& stats) override
-        {
-            stats.push_back(FlagCaptures);
-            stats.push_back(FlagReturns);
-        }
-
-        uint32 GetAttr1() const final override { return FlagCaptures; }
-        uint32 GetAttr2() const final override { return FlagReturns; }
-
-        uint32 FlagCaptures;
-        uint32 FlagReturns;
+        BattlegroundWGScore(ObjectGuid playerGuid, uint32 team) : BattlegroundFlagScore(playerGuid, team) { }
 };
 
 class BattlegroundWS : public Battleground

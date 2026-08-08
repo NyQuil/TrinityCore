@@ -21,38 +21,10 @@
 #include "Battleground.h"
 #include "BattlegroundScore.h"
 
-class BattlegroundTPScore final : public BattlegroundScore
+class BattlegroundTPScore final : public BattlegroundFlagScore
 {
     protected:
-        BattlegroundTPScore(ObjectGuid playerGuid, uint32 team) : BattlegroundScore(playerGuid, team), FlagCaptures(0), FlagReturns(0) { }
-
-        void UpdateScore(uint32 type, uint32 value) override
-        {
-            switch (type)
-            {
-                case SCORE_FLAG_CAPTURES:
-                    FlagCaptures += value;
-                    break;
-                case SCORE_FLAG_RETURNS:
-                    FlagReturns += value;
-                    break;
-                default:
-                    BattlegroundScore::UpdateScore(type, value);
-                    break;
-            }
-        }
-
-        void BuildObjectivesBlock(std::vector<int32>& stats) override
-        {
-            stats.push_back(FlagCaptures);
-            stats.push_back(FlagReturns);
-        }
-
-        uint32 GetAttr1() const final override { return FlagCaptures; }
-        uint32 GetAttr2() const final override { return FlagReturns; }
-
-        uint32 FlagCaptures;
-        uint32 FlagReturns;
+        BattlegroundTPScore(ObjectGuid playerGuid, uint32 team) : BattlegroundFlagScore(playerGuid, team) { }
 };
 
 class BattlegroundTP : public Battleground

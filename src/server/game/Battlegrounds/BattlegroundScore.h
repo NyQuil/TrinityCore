@@ -120,4 +120,74 @@ struct BattlegroundScore
         uint32 HealingDone;
 };
 
+// Score of a battleground fought over capturable bases (AB, BFG, IC)
+struct BattlegroundBasesScore : public BattlegroundScore
+{
+    protected:
+        BattlegroundBasesScore(ObjectGuid playerGuid, uint32 team) : BattlegroundScore(playerGuid, team), BasesAssaulted(0), BasesDefended(0) { }
+
+        void UpdateScore(uint32 type, uint32 value) override
+        {
+            switch (type)
+            {
+                case SCORE_BASES_ASSAULTED:
+                    BasesAssaulted += value;
+                    break;
+                case SCORE_BASES_DEFENDED:
+                    BasesDefended += value;
+                    break;
+                default:
+                    BattlegroundScore::UpdateScore(type, value);
+                    break;
+            }
+        }
+
+        void BuildObjectivesBlock(std::vector<int32>& stats) override
+        {
+            stats.push_back(BasesAssaulted);
+            stats.push_back(BasesDefended);
+        }
+
+        uint32 GetAttr1() const override { return BasesAssaulted; }
+        uint32 GetAttr2() const override { return BasesDefended; }
+
+        uint32 BasesAssaulted;
+        uint32 BasesDefended;
+};
+
+// Score of a battleground fought over a capturable flag (WS, TP)
+struct BattlegroundFlagScore : public BattlegroundScore
+{
+    protected:
+        BattlegroundFlagScore(ObjectGuid playerGuid, uint32 team) : BattlegroundScore(playerGuid, team), FlagCaptures(0), FlagReturns(0) { }
+
+        void UpdateScore(uint32 type, uint32 value) override
+        {
+            switch (type)
+            {
+                case SCORE_FLAG_CAPTURES:   // Flags captured
+                    FlagCaptures += value;
+                    break;
+                case SCORE_FLAG_RETURNS:    // Flags returned
+                    FlagReturns += value;
+                    break;
+                default:
+                    BattlegroundScore::UpdateScore(type, value);
+                    break;
+            }
+        }
+
+        void BuildObjectivesBlock(std::vector<int32>& stats) override
+        {
+            stats.push_back(FlagCaptures);
+            stats.push_back(FlagReturns);
+        }
+
+        uint32 GetAttr1() const override { return FlagCaptures; }
+        uint32 GetAttr2() const override { return FlagReturns; }
+
+        uint32 FlagCaptures;
+        uint32 FlagReturns;
+};
+
 #endif // TRINITY_BATTLEGROUND_SCORE_H
