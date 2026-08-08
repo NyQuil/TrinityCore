@@ -18,6 +18,33 @@
 #include "SslContext.h"
 #include "Log.h"
 #include "Config.h"
+#include "SHA256.h"
+#include "Util.h"
+#include <fstream>
+#include <sstream>
+
+namespace
+{
+    // SHA256 of the self signed private key shipped with the source tree - it is public knowledge and provides no confidentiality
+    char const* const ShippedPrivateKeyDigest = "D4265CC5D86212DE7605FEA6A860AF82E4D1C84EEDDA97908D7C0CEB8EE5E394";
+
+    bool IsShippedPrivateKey(std::string const& privateKeyFile)
+    {
+        std::ifstream file(privateKeyFile.c_str(), std::ios::binary);
+        if (!file)
+            return false;
+
+        std::ostringstream contents;
+        contents << file.rdbuf();
+        std::string data = contents.str();
+
+        SHA256Hash sha;
+        sha.UpdateData(reinterpret_cast<uint8 const*>(data.c_str()), int(data.length()));
+        sha.Finalize();
+
+        return ByteArrayToHexStr(sha.GetDigest(), sha.GetLength()) == ShippedPrivateKeyDigest;
+    }
+}
 
 bool Battlenet::SslContext::Initialize()
 {
@@ -33,11 +60,15 @@ bool Battlenet::SslContext::Initialize()
     std::string certificateChainFile = sConfigMgr->GetStringDefault("CertificatesFile", "./bnetserver.cert.pem");
     std::string privateKeyFile = sConfigMgr->GetStringDefault("PrivateKeyFile", "./bnetserver.key.pem");
 
-    LOAD_CHECK(instance().set_options(boost::asio::ssl::context::no_sslv3, err));
+    LOAD_CHECK(instance().set_options(boost::asio::ssl::context::no_sslv2 | boost::asio::ssl::context::no_sslv3, err));
     LOAD_CHECK(instance().use_certificate_chain_file(certificateChainFile, err));
     LOAD_CHECK(instance().use_private_key_file(privateKeyFile, boost::asio::ssl::context::pem, err));
 
 #undef LOAD_CHECK
+
+    if (IsShippedPrivateKey(privateKeyFile))
+        TC_LOG_WARN("server.ssl", "PrivateKeyFile %s is the key distributed with the TrinityCore sources - it is public and anyone can decrypt login traffic "
+            "(account names, password hashes and login tickets) sent to this server. Generate your own certificate and key pair.", privateKeyFile.c_str());
 
     return true;
 }
